@@ -104,4 +104,4 @@ If you have any suggestions or improvements, feel free to submit a pull request 
 
 ## Contact
 
-For any inquiries, please contact me at [athmikaubhat@gmail.com](mailto:athmikaubhat@gmail.com)
+For any inquiries, please contact me at [kanuj378733@gmail.com](mailto:kanuj378733@gmail.com)
