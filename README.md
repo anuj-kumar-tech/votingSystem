@@ -21,5 +21,5 @@ with role-based access and real-time vote counting.
 3. Configure environment variables
 4. Run the application
 
-## Author
-Anuj Kumar
+
+
