@@ -1,93 +1,195 @@
-// const express = require("express");
-// const mongoose = require("mongoose");
-// const cors = require("cors");
-
-// const app = express();
-
-// app.use(cors({ origin: "http://localhost:3000", credentials: true }));
-// app.use(express.json());
-
-// // MongoDB connection
-// mongoose.connect("mongodb://localhost:27017/voting_system", {
-//   useNewUrlParser: true,
-//   useUnifiedTopology: true,
-// });
-
-// // Routes
-// const voterRoutes = require("./routes/voter");
-// const authRoutes = require("./routes/auth");
-// const partyRoutes = require("./routes/party");
-// const constituencyRoutes = require("./routes/constituency");
-// const candidateRoutes = require("./routes/candidateRoutes");
-// const adminRoutes = require("./routes/admin");
-
-// app.use("/voter", voterRoutes);
-// app.use("/auth", authRoutes);
-// app.use("/party", partyRoutes);
-// app.use("/constituency", constituencyRoutes);
-// app.use("/candidates", candidateRoutes);
-// app.use("/admin", adminRoutes);
-
-// // Root auth route for login
-// app.use("/", authRoutes);
-
-// app.post("/logout", (req, res) => {
-//   res.json({ success: true });
-// });
-
-// app.listen(5000, () => console.log("Server running on port 5000"));
-
-const express = require("express");
-const mongoose = require("mongoose");
-const cors = require("cors");
-require("dotenv").config(); 
+import express from "express";
+import mongoose from "mongoose";
+import cors from "cors";
 
 const app = express();
+const PORT = 5000;
 
-// CORS configuration
+// ====== MIDDLEWARE ======
 app.use(cors({
-  origin: process.env.FRONTEND_URL || "http://localhost:3000",
-  credentials: true,
+  origin: "*", // Allow all origins (change in production)
+  methods: ["GET", "POST", "DELETE", "PUT", "PATCH"],
+  allowedHeaders: ["Content-Type", "Authorization"]
 }));
+app.use(express.json()); // Parse JSON bodies
 
-app.use(express.json());
+// ====== MONGODB CONNECTION ======
+const MONGO_URI = "mongodb://127.0.0.1:27017/polling_app";
 
-// Determine MongoDB URI (local or cloud)
-const mongoUri = process.env.NODE_ENV === "production"
-  ? process.env.MONGODB_URI
-  : process.env.LOCAL_MONGO_URI;
+mongoose
+  .connect(MONGO_URI)
+  .then(() => console.log("Connected to MongoDB"))
+  .catch((err) => console.error("Mongo connection error:", err));
 
-// Connect to MongoDB
-mongoose.connect(mongoUri, {
-  useNewUrlParser: true,
-  useUnifiedTopology: true,
-})
-  .then(() => console.log(`MongoDB connected (${mongoUri.includes("localhost") ? "Local" : "Atlas"})`))
-  .catch(err => console.error("MongoDB connection failed:", err));
+// ====== MONGOOSE SCHEMAS & MODELS ======
 
-// Routes
-const voterRoutes = require("./routes/voter");
-const authRoutes = require("./routes/auth");
-const partyRoutes = require("./routes/party");
-const constituencyRoutes = require("./routes/constituency");
-const candidateRoutes = require("./routes/candidateRoutes");
-const adminRoutes = require("./routes/admin");
-
-app.use("/voter", voterRoutes);
-app.use("/auth", authRoutes);
-app.use("/party", partyRoutes);
-app.use("/constituency", constituencyRoutes);
-app.use("/candidates", candidateRoutes);
-app.use("/admin", adminRoutes);
-
-// Root auth route
-app.use("/", authRoutes);
-
-// Logout
-app.post("/logout", (req, res) => {
-  res.json({ success: true });
+// Each poll option has a text and a number of votes
+const optionSchema = new mongoose.Schema({
+  text: { type: String, required: true },
+  votes: { type: Number, default: 0 },
 });
 
-// Start server
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+// Poll itself
+const pollSchema = new mongoose.Schema(
+  {
+    question: { type: String, required: true },
+    options: [optionSchema],
+    allowAnonymous: { type: Boolean, default: true },
+    createdAt: { type: Date, default: Date.now },
+  },
+  { collection: "polls" }
+);
+
+const Poll = mongoose.model("Poll", pollSchema);
+
+// ====== ROUTES ======
+
+// Simple root route
+app.get("/", (req, res) => {
+  res.send("Online Polling and Voting System Backend");
+});
+
+// Create a new poll
+// Body example:
+// {
+//   "question": "Your favorite language?",
+//   "options": ["JavaScript", "Python", "Java"],
+//   "allowAnonymous": true
+// }
+app.post("/api/polls", async (req, res) => {
+  try {
+    const { question, options, allowAnonymous } = req.body;
+
+    if (!question || !options || !Array.isArray(options) || options.length < 2) {
+      return res
+        .status(400)
+        .json({ message: "Question and at least two options are required." });
+    }
+
+    const formattedOptions = options.map((opt) => ({ text: opt }));
+
+    const poll = new Poll({
+      question,
+      options: formattedOptions,
+      allowAnonymous: allowAnonymous ?? true,
+    });
+
+    const savedPoll = await poll.save();
+    res.status(201).json(savedPoll);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Error creating poll" });
+  }
+});
+
+// Get all polls (for listing)
+app.get("/api/polls", async (req, res) => {
+  try {
+    const polls = await Poll.find().sort({ createdAt: -1 });
+    res.json(polls);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Error fetching polls" });
+  }
+});
+
+// Get a single poll by ID
+app.get("/api/polls/:id", async (req, res) => {
+  try {
+    const poll = await Poll.findById(req.params.id);
+    if (!poll) {
+      return res.status(404).json({ message: "Poll not found" });
+    }
+    res.json(poll);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Error fetching poll" });
+  }
+});
+
+// Vote on a poll
+// Body example:
+// { "optionIndex": 0, "userName": "Alice" }
+app.post("/api/polls/:id/vote", async (req, res) => {
+  try {
+    const { optionIndex, userName } = req.body;
+    const poll = await Poll.findById(req.params.id);
+
+    if (!poll) {
+      return res.status(404).json({ message: "Poll not found" });
+    }
+
+    // For non-anonymous polls, require a userName in the request body.
+    if (!poll.allowAnonymous && !userName) {
+      return res
+        .status(400)
+        .json({ message: "User is required to vote on this poll." });
+    }
+    if (optionIndex < 0 || optionIndex >= poll.options.length) {
+      return res.status(400).json({ message: "Invalid option index" });
+    }
+
+    poll.options[optionIndex].votes += 1;
+    const updatedPoll = await poll.save();
+
+    res.json(updatedPoll); // return updated poll with new vote counts
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Error voting on poll" });
+  }
+});
+
+// Clear a vote on a poll (decrement a specific option's votes)
+// Body example:
+// { "optionIndex": 0, "userName": "Alice" }
+app.post("/api/polls/:id/clear-vote", async (req, res) => {
+  try {
+    const { optionIndex, userName } = req.body;
+    const poll = await Poll.findById(req.params.id);
+
+    if (!poll) {
+      return res.status(404).json({ message: "Poll not found" });
+    }
+
+    if (optionIndex < 0 || optionIndex >= poll.options.length) {
+      return res.status(400).json({ message: "Invalid option index" });
+    }
+
+    // For non-anonymous polls, also require userName when clearing.
+    if (!poll.allowAnonymous && !userName) {
+      return res
+        .status(400)
+        .json({ message: "User is required to clear a vote on this poll." });
+    }
+
+    if (poll.options[optionIndex].votes > 0) {
+      poll.options[optionIndex].votes -= 1;
+    }
+
+    const updatedPoll = await poll.save();
+    res.json(updatedPoll);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Error clearing vote on poll" });
+  }
+});
+
+// Delete a poll
+app.delete("/api/polls/:id", async (req, res) => {
+  try {
+    const poll = await Poll.findByIdAndDelete(req.params.id);
+    if (!poll) {
+      return res.status(404).json({ message: "Poll not found" });
+    }
+    res.json({ message: "Poll deleted successfully" });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Error deleting poll" });
+  }
+});
+
+app.listen(PORT, () => {
+  console.log(`Server running on http://localhost:${PORT}`);
+});
+
+
