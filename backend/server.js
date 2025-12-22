@@ -3,7 +3,11 @@ import mongoose from "mongoose";
 import cors from "cors";
 
 const app = express();
+<<<<<<< HEAD
 const PORT = 5000;
+=======
+const PORT = process.env.PORT || 5000;
+>>>>>>> 249f521 (Initial commit: Online Polling and Voting System with comprehensive README)
 
 // ====== MIDDLEWARE ======
 app.use(cors({
@@ -14,7 +18,11 @@ app.use(cors({
 app.use(express.json()); // Parse JSON bodies
 
 // ====== MONGODB CONNECTION ======
+<<<<<<< HEAD
 const MONGO_URI = "mongodb://127.0.0.1:27017/polling_app";
+=======
+const MONGO_URI = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/polling_app";
+>>>>>>> 249f521 (Initial commit: Online Polling and Voting System with comprehensive README)
 
 mongoose
   .connect(MONGO_URI)
