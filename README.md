@@ -1,25 +1,24 @@
-# Online Voting System
+# Voting Management System
 
-A secure and scalable Online Voting System designed to conduct digital elections
-with role-based access and real-time vote counting.
+## 📌 Description
+A secure and scalable online voting system with role-based access.
 
-## Features
-- Secure voter authentication
-- Role-based access (Admin / Voter)
-- One vote per user
-- Real-time result counting
-- Responsive frontend UI
+## 🚀 Features
+- Admin & User login
+- Secure voting
+- Result calculation
+- Role-based access
 
-## Tech Stack
-- Frontend: React.js
-- Backend: Node.js, Express.js
+## 🛠 Tech Stack
+- Frontend: React
+- Backend: Node.js, Express
 - Database: MongoDB
 
-## Setup Instructions
-1. Clone the repository
-2. Install dependencies for frontend and backend
-3. Configure environment variables
-4. Run the application
+## ▶️ How to Run
+1. Clone repo
+2. Install dependencies
+3. Run frontend & backend
 
-
-
+## 📂 Folder Structure
+frontend/
+backend/
